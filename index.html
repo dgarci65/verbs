@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Joc de Verbs Present - Català A1</title>
+    <style>
+        :root {
+            --neon-blue: #00d4ff;
+            --neon-green: #39ff14;
+            --neon-pink: #ff007f;
+            --dark-bg: #1a1a2e;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Arial Rounded MT Bold', 'Helvetica', sans-serif;
+            background-color: var(--dark-bg);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: #333;
+        }
+
+        #game-box {
+            background: var(--card-bg);
+            width: 90%;
+            max-width: 420px;
+            border-radius: 30px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(0, 212, 255, 0.4);
+            border: 6px solid var(--neon-blue);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            font-weight: bold;
+            color: var(--neon-pink);
+        }
+
+        #sentence-display {
+            font-size: 1.5rem;
+            margin: 30px 0;
+            line-height: 1.6;
+            min-height: 90px;
+        }
+
+        .blank {
+            color: var(--neon-blue);
+            text-decoration: underline;
+            font-weight: 800;
+        }
+
+        .options-grid {
+            display: grid;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .opt-btn {
+            background: #f0f0f0;
+            border: 3px solid transparent;
+            padding: 18px;
+            border-radius: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        /* Estats visuals */
+        .is-correct { background-color: var(--neon-green) !important; color: black; border-color: #2eb311; }
+        .is-wrong { background-color: var(--neon-pink) !important; color: white; border-color: #cc0066; }
+        .is-answer { border: 3px solid var(--neon-green); } /* Marca la bona si falles */
+
+        #next-control {
+            background: var(--neon-blue);
+            color: white;
+            width: 100%;
+            padding: 20px;
+            border: none;
+            border-radius: 50px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: none; /* Amagat fins respondre */
+            box-shadow: 0 5px 15px rgba(0, 212, 255, 0.3);
+        }
+
+        #final-screen { display: none; }
+        .score-big { font-size: 4rem; color: var(--neon-blue); margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <div id="quiz-area">
+        <div class="header">
+            <span>VERBS PRESENT</span>
+            <span><span id="step">1</span>/10</span>
+        </div>
+        <div id="sentence-display">Carregant frase...</div>
+        <div class="options-grid" id="btns-area"></div>
+        <button id="next-control" onclick="goNext()">SEGÜENT ➔</button>
+    </div>
+
+    <div id="final-screen">
+        <h1 style="color: var(--neon-pink);">¡Molt bona feina!</h1>
+        <p>Has aconseguit:</p>
+        <div class="score-big"><span id="total-pts">0</span>/10</div>
+        <button class="opt-btn" style="width: 100%; background: var(--neon-green);" onclick="location.reload()">Torna a jugar</button>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { q: "La meva germana <span class='blank'>____</span> 18 anys.", a: "té", alt: ["és", "està"] },
+        { q: "Jo <span class='blank'>____</span> a la piscina a nedar.", a: "vaig", alt: ["sóc", "tinc"] },
+        { q: "Nosaltres <span class='blank'>____</span> amics fa molts anys.", a: "som", alt: ["estem", "tenim"] },
+        { q: "On <span class='blank'>____</span> (tu)? A casa o a l'escola?", a: "estàs", alt: ["ets", "vas"] },
+        { q: "Ells <span class='blank'>____</span> molta gana ara.", a: "tenen", alt: ["són", "estan"] },
+        { q: "La professora <span class='blank'>____</span> molt amable.", a: "és", alt: ["està", "té"] },
+        { q: "Demà <span class='blank'>____</span> (nosaltres) d'excursió.", a: "anem", alt: ["som", "estem"] },
+        { q: "Vosaltres <span class='blank'>____</span> molt cansats avui.", a: "esteu", alt: ["sou", "teniu"] },
+        { q: "El meu pare <span class='blank'>____</span> metge al Clínic.", a: "és", alt: ["està", "va"] },
+        { q: "Quants llibres <span class='blank'>____</span> (tu) a la motxilla?", a: "tens", alt: ["ets", "estàs"] }
+    ];
+
+    let current = 0;
+    let score = 0;
+    let locked = false;
+
+    function init() {
+        locked = false;
+        const data = questions[current];
+        document.getElementById("step").innerText = current + 1;
+        document.getElementById("sentence-display").innerHTML = data.q;
+        document.getElementById("next-control").style.display = "none";
+        
+        const area = document.getElementById("btns-area");
+        area.innerHTML = "";
+        
+        const choices = [...data.alt, data.a].sort(() => Math.random() - 0.5);
+        
+        choices.forEach(text => {
+            const b = document.createElement("button");
+            b.className = "opt-btn";
+            b.innerText = text;
+            b.onclick = () => validate(b, text, data.a);
+            area.appendChild(b);
+        });
+    }
+
+    function validate(btn, pick, correct) {
+        if (locked) return;
+        locked = true;
+
+        const allBtns = document.querySelectorAll(".opt-btn");
+        
+        if (pick === correct) {
+            btn.classList.add("is-correct");
+            score++;
+        } else {
+            btn.classList.add("is-wrong");
+            // Ensenyem quina era la correcta
+            allBtns.forEach(b => {
+                if (b.innerText === correct) b.classList.add("is-answer");
+            });
+        }
+
+        document.getElementById("next-control").style.display = "block";
+    }
+
+    function goNext() {
+        current++;
+        if (current < questions.length) {
+            init();
+        } else {
+            document.getElementById("quiz-area").style.display = "none";
+            document.getElementById("final-screen").style.display = "block";
+            document.getElementById("total-pts").innerText = score;
+        }
+    }
+
+    init();
+</script>
+
+</body>
+</html>
